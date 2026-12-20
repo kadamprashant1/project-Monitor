@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Project Monitor — Stage 4 starter</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/client.js" defer></script>
+</head>
+<body>
+  <!-- Hidden probe used to read env(safe-area-inset-*) from CSS. -->
+  <div id="safe-probe" aria-hidden="true"></div>
+
+  <main id="connect" class="panel">
+    <h1>Project Monitor</h1>
+    <p class="sub">Stage 4 starter · your browser connects to this host over the LAN</p>
+
+    <label for="host">Host / IP</label>
+    <input id="host" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.20">
+
+    <label for="pin">4-digit PIN</label>
+    <input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1234">
+
+    <button id="connectBtn" type="button">Connect</button>
+    <p id="connectMsg" class="msg" role="status"></p>
+
+    <small>
+      The page is served by the host at <code id="servedBy"></code>. If you change
+      the IP above, the browser navigates to that host (accept its self-signed
+      certificate once). Camera/mic are not used.
+    </small>
+  </main>
+
+  <section id="stage" hidden>
+    <video id="video" autoplay muted playsinline></video>
+
+    <div id="hud" aria-live="off">
+      <div><b>Session</b> <span id="hudSession">—</span></div>
+      <div><b>Conn</b> <span id="hudConn">—</span></div>
+      <div><b>FPS</b> <span id="hudFps">—</span></div>
+      <div><b>RTT</b> <span id="hudRtt">—</span></div>
+      <div><b>Jitter</b> <span id="hudJitter">—</span></div>
+      <div><b>Loss</b> <span id="hudLoss">—</span></div>
+      <div><b>Decode</b> <span id="hudDecode">—</span></div>
+      <div><b>Mode</b> <span id="hudMode">—</span></div>
+      <div><b>Input</b> <span id="hudInput">off</span></div>
+      <div><b>Host</b> <span id="hudHost">—</span></div>
+    </div>
+
+    <div id="toolbar">
+      <button id="fsBtn" type="button">Fullscreen</button>
+      <button id="disconnectBtn" type="button">Disconnect</button>
+    </div>
+
+    <div id="banner" hidden></div>
+  </section>
+</body>
+</html>
