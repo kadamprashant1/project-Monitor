@@ -35,7 +35,12 @@ pub fn is_plausible_lan_ipv4(name: &str, ip: Ipv4Addr) -> bool {
     if !ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() {
         return false;
     }
-    let lower = name.to_ascii_lowercase();
+    let lower = name.trim().to_ascii_lowercase();
+    // Linux names the loopback interface exactly "lo"; "loopback" is already in
+    // VIRTUAL_KEYWORDS, but a bare "lo" is not a substring of that word.
+    if lower == "lo" || lower.starts_with("loopback") {
+        return false;
+    }
     !VIRTUAL_KEYWORDS.iter().any(|kw| lower.contains(kw))
 }
 

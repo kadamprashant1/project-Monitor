@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Project Monitor · Host Console</title>
+  <link rel="stylesheet" href="/host.css">
+  <script src="/host.js" defer></script>
+</head>
+<body>
+  <!-- Animated glassmorphism backdrop -->
+  <div class="aurora" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="orb orb-d"></span>
+    <span class="grid-lines"></span>
+    <span class="noise"></span>
+  </div>
+
+  <!-- Host-key gate (shown when open without #key=) -->
+  <div id="lockLayer" class="lock-layer" hidden>
+    <form id="lockForm" class="glass-panel lock-card" autocomplete="off">
+      <div class="brand-mark small" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><rect x="2.5" y="5.5" width="27" height="17" rx="4.5" stroke="currentColor" stroke-width="1.8"/><path d="M10 27h12M16 22.5V27" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 13.5c2.2-2.4 4.4-2.4 6.5 0s4.3 2.4 6.5 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <span class="eyebrow">HOST ACCESS</span>
+      <h2>Unlock the host console</h2>
+      <p>Paste the host key printed in the project terminal (or reopen the full Host UI link).</p>
+      <label for="keyInput">Host key</label>
+      <input id="keyInput" type="password" spellcheck="false" autocomplete="off" placeholder="32-character key">
+      <button class="btn primary wide" type="submit">Unlock console</button>
+      <p id="lockMsg" class="lock-msg" role="alert"></p>
+    </form>
+  </div>
+
+  <div class="shell">
+    <header class="topbar glass-panel">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="2.5" y="5.5" width="27" height="17" rx="4.5" stroke="currentColor" stroke-width="1.8"/><path d="M10 27h12M16 22.5V27" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 13.5c2.2-2.4 4.4-2.4 6.5 0s4.3 2.4 6.5 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <h1>Project Monitor</h1>
+          <p>Host console <span class="dot-sep">·</span> <span class="accent-text">Glass edition</span></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div id="statusPill" class="status-pill waiting"><i></i><span id="statusText">Waiting for viewer</span></div>
+        <a id="openViewer" class="btn ghost small" href="/" target="_blank" rel="noopener">
+          Open viewer
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5h7v7M12.5 3.5 4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <!-- Hero / session access -->
+      <section class="hero glass-panel reveal">
+        <div class="hero-copy">
+          <span class="eyebrow">SESSION ACCESS</span>
+          <h2>Your screen,<br><span class="gradient-text">without the wires.</span></h2>
+          <p class="lede">Open the secure link on any device on this Wi-Fi, accept the certificate once, and enter the PIN.</p>
+
+          <div class="link-row">
+            <div class="field-card">
+              <span class="field-label">SECURE VIEWER LINK</span>
+              <code id="secureUrl">—</code>
+            </div>
+            <button id="copyUrl" class="btn icon-btn" type="button" title="Copy viewer link" aria-label="Copy viewer link">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="7" width="9.5" height="9.5" rx="2.4" stroke="currentColor" stroke-width="1.5"/><path d="M13 7V5.6A2.1 2.1 0 0 0 10.9 3.5H5.6A2.1 2.1 0 0 0 3.5 5.6v5.3A2.1 2.1 0 0 0 5.6 13H7" stroke="currentColor" stroke-width="1.5"/></svg>
+              <span>Copy</span>
+            </button>
+          </div>
+
+          <div class="pin-row">
+            <div class="pin-card">
+              <div>
+                <span class="field-label">PAIRING PIN</span>
+                <div id="pinValue" class="pin-value">••••</div>
+              </div>
+              <button id="copyPin" class="icon-only" type="button" title="Copy PIN" aria-label="Copy PIN">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="7" width="9.5" height="9.5" rx="2.4" stroke="currentColor" stroke-width="1.5"/><path d="M13 7V5.6A2.1 2.1 0 0 0 10.9 3.5H5.6A2.1 2.1 0 0 0 3.5 5.6v5.3A2.1 2.1 0 0 0 5.6 13H7" stroke="currentColor" stroke-width="1.5"/></svg>
+              </button>
+            </div>
+            <div class="chips">
+              <span class="chip">Port <b id="portText">7443</b></span>
+              <span class="chip">TLS 1.3</span>
+              <span class="chip">LAN only</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="qr-wrap">
+          <div class="qr-card glass-inset">
+            <div class="qr-shine"></div>
+            <img id="qrImg" alt="QR code for the viewer link" width="196" height="196" hidden>
+            <div id="qrSkeleton" class="qr-skeleton"></div>
+          </div>
+          <div class="qr-caption">
+            <span class="live-dot"></span>
+            Scan to open the viewer
+          </div>
+        </div>
+      </section>
+
+      <!-- Stat cards -->
+      <section class="stats-grid" aria-label="Live session statistics">
+        <article class="stat-card glass-panel reveal delay-1">
+          <div class="stat-icon violet">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="11" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M9 19h6M12 16v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <div class="stat-body">
+            <span class="stat-label">CONNECTED DEVICE</span>
+            <strong id="statClient">No viewer</strong>
+            <small id="statClientSub">Waiting for pairing</small>
+          </div>
+        </article>
+
+        <article class="stat-card glass-panel reveal delay-2">
+          <div class="stat-icon cyan">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 17V9M9.3 17V5M14.7 17v-6M20 17V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+          <div class="stat-body">
+            <span class="stat-label">STREAM RATE</span>
+            <strong><span id="statFps">—</span><em>fps</em></strong>
+            <small id="statFpsSub">No frames yet</small>
+          </div>
+        </article>
+
+        <article class="stat-card glass-panel reveal delay-3">
+          <div class="stat-icon teal">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 14.5 9 9l4 3.5 7-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 5.5H20V10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 19.5h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/></svg>
+          </div>
+          <div class="stat-body">
+            <span class="stat-label">ENCODED BITRATE</span>
+            <strong><span id="statBitrate">—</span><em>kb/s</em></strong>
+            <small id="statBitrateSub">Software H.264</small>
+          </div>
+        </article>
+
+        <article class="stat-card glass-panel reveal delay-4">
+          <div class="stat-icon amber">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5V12l3 1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="stat-body">
+            <span class="stat-label">ENCODE TIME</span>
+            <strong><span id="statEncode">—</span><em>ms</em></strong>
+            <small id="statEncodeSub">Last frame</small>
+          </div>
+        </article>
+      </section>
+
+      <!-- Telemetry chart -->
+      <section class="chart-card glass-panel reveal delay-2">
+        <header class="card-head">
+          <div>
+            <span class="eyebrow">LIVE TELEMETRY</span>
+            <h3>Frames per second</h3>
+          </div>
+          <div class="chart-legend">
+            <span><i class="legend-dot"></i>Encoded FPS</span>
+            <span id="uptimeText" class="uptime">Host up —</span>
+          </div>
+        </header>
+        <div class="chart-wrap">
+          <canvas id="fpsChart" aria-label="Encoded frames per second over time"></canvas>
+          <div id="chartEmpty" class="chart-empty">
+            <span class="pulse-ring"></span>
+            Telemetry will appear when a viewer connects.
+          </div>
+        </div>
+        <footer class="chart-foot">
+          <div><span>Captured at</span><b id="footTime">—</b></div>
+          <div><span>Total frames</span><b id="footFrames">0</b></div>
+          <div><span>Keyframes</span><b id="footKeyframes">0</b></div>
+          <div><span>Data sent</span><b id="footBytes">0 B</b></div>
+        </footer>
+      </section>
+
+      <!-- Controls -->
+      <section class="control-card glass-panel reveal delay-3">
+        <header class="card-head">
+          <div>
+            <span class="eyebrow">SESSION CONTROL</span>
+            <h3>Host controls</h3>
+          </div>
+          <span id="inputBadge" class="mini-pill off">Locked</span>
+        </header>
+
+        <div class="control-row">
+          <div class="control-copy">
+            <strong>Input approval</strong>
+            <p id="inputHint">Input is locked until a viewer is streaming and you approve it.</p>
+          </div>
+          <button id="inputToggle" class="toggle" type="button" role="switch" aria-checked="false" aria-label="Allow viewer input" disabled>
+            <span></span>
+          </button>
+        </div>
+
+        <div class="control-row">
+          <div class="control-copy">
+            <strong>Current session</strong>
+            <p id="sessionHint">No viewer connected yet.</p>
+          </div>
+          <button id="disconnectBtn" class="btn danger small" type="button" disabled>Disconnect</button>
+        </div>
+
+        <div class="control-note">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 5 6.3v5.1c0 4.2 2.8 7.6 7 9.1 4.2-1.5 7-4.9 7-9.1V6.3L12 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m9 12 2.1 2.1L15.2 10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Input stays locked on every new session until you approve it. Input injection respects Windows UIPI and cannot reach UAC/secure desktop.</span>
+        </div>
+      </section>
+
+      <!-- Pipeline info -->
+      <section class="info-card glass-panel reveal delay-4">
+        <header class="card-head">
+          <div>
+            <span class="eyebrow">PIPELINE</span>
+            <h3>System details</h3>
+          </div>
+        </header>
+        <dl class="kv">
+          <div><dt>Media source</dt><dd id="metaSource">—</dd></div>
+          <div><dt>Encoder</dt><dd id="metaEncoder">OpenH264 software</dd></div>
+          <div><dt>Mode</dt><dd id="metaMode">1280 × 720 · 30 fps</dd></div>
+          <div><dt>Capture</dt><dd id="metaCapture">Primary display</dd></div>
+          <div><dt>Build</dt><dd id="metaVersion">—</dd></div>
+        </dl>
+        <p class="info-foot">Stage 4 starter · virtual display, hardware encoding and layout tools arrive in later milestones.</p>
+      </section>
+    </main>
+
+    <footer class="page-foot">
+      <span><i class="foot-dot"></i>Local network only</span>
+      <span>No cloud <span class="dot-sep">·</span> No accounts <span class="dot-sep">·</span> No data leaves this LAN</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

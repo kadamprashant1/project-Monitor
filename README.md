@@ -1,173 +1,290 @@
-# Project Monitor — Stage 4 starter code
+# Project Monitor
 
-A compilable, deliberately small **starter** for the LAN wireless extended-monitor host from Stage 1–3.
+A lightweight Windows LAN wireless extended-monitor host written in Rust, with embedded glassmorphism web UIs for both the **Host Console** and the **Viewer**.
 
-> **This is not a secure or production build.**
-> It serves a self-signed HTTPS page on your LAN, accepts a 4-digit PIN with **no rate limiting**, auto-enables input, and streams your **primary screen** through a CPU software encoder. Do not expose it to untrusted networks. There is no virtual display, installer, Tauri shell, QR pairing, approval UI or layout UI yet.
+> **Development starter — not for production or untrusted networks.**
+> Project Monitor serves HTTPS/WSS with a per-run self-signed certificate, accepts a 4-digit PIN with **no rate limiting**, and streams your **primary monitor** using a CPU software H.264 encoder. Remote input forwarding is **locked by default** until you approve it in the Host Console. There is no virtual display driver, native desktop shell, installer, or one-time QR pairing yet.
 
-## What actually works
+---
 
-- LAN IPv4 selection with virtual/loopback adapter filtering (`src/lan.rs`; `--bind` overrides).
-- Self-signed ECDSA P-256 certificate with SANs for the LAN IP + localhost (`src/tls.rs`).
-- HTTPS + WSS server (`axum` + `axum-server` + `rustls`), single-page browser client served from the binary, `POST`-less PIN gate over WSS (`hello`), and a `/healthz` endpoint.
-- Resolution/capability handshake: browser reports screen, visual viewport × DPR target, safe-area insets, orientation, requested FPS, codec hints; browser receives `hello_ack`, `mode_applied` (fixed `1280x720@30`, `clamped:true`), and `input_mode`. `mode_request` on resize/orientation is handled by returning the same fixed mode.
-- Primary-monitor capture with **DXGI Desktop Duplication** (`src/capture_win.rs`), behind the `CaptureSource` trait (`src/media.rs`). It copies BGRA frames to CPU for the software encoder. DXGI failure falls back to a clearly labelled moving test pattern; `--test-pattern` forces that fixture.
-- Software H.264 encoding with Cisco **OpenH264** (`openh264` crate), fixed 1280×720@30, 2.5 Mbps, baseline profile/level 3.1, 2-second intra period.
-- WebRTC host peer with **`webrtc-rs` 0.21.4**: one H.264 send track, two data channels (`ptr` unreliable/unordered, `ctl` reliable/ordered), non-trickle SDP offer/answer, LAN host candidates only (`iceServers: []`, UDP bound to the selected LAN IP).
-- Browser client (single HTML + JS + CSS, no build step): connect form (Host/IP + PIN), certificate warning -> PIN -> WebRTC receive -> full-window/fullscreen `<video>`, FPS/latency HUD, mouse/touch/keyboard/wheel forwarding, `release_all` on blur/disconnect, mode request on resize/orientation.
-- Starter Windows input injection (`src/input.rs`): `SendInput` absolute mouse over the Windows virtual desktop (incl. negative origins), buttons, wheel, limited US-layout `KeyboardEvent.code` -> virtual key mapping; release-all tracking.
-- Host stats every second over WSS (`frames_encoded`, `keyframes`, `bytes_encoded`, last encode ms) and a two-second log line; browser uses `RTCPeerConnection.getStats()` for FPS, RTT, jitter, loss and decode time.
-- Compiled Windows layout demo binary (`src/bin/layout_demo.rs`): enumerates monitors with current positions/sizes and can move a named display with `ChangeDisplaySettingsExW` (`CDS_UPDATEREGISTRY | CDS_NORESET`, then final apply), then reads the position back.
-- Unit tests for adapter filtering, I420 layout/color, key mapping and absolute-coordinate clamping.
+## Quick Start
 
-## NOT implemented (marked `TODO` / `NOT IMPLEMENTED` in code)
+Both web UIs are embedded directly inside the Rust binary — there is **no separate frontend dev server or `npm` build step**.
 
-| Area | State in this starter | Planned milestone |
-|---|---|---|
-| Virtual Display Driver (VDD) install/restart/uninstall | **NOT IMPLEMENTED**; only primary capture | M4 |
-| Capture only the virtual output by device path | **NOT IMPLEMENTED** | M4 |
-| Dynamic display/encoder mode matching, aspect solver, VDD mode catalog | **NOT IMPLEMENTED**; fixed 1280×720@30, `clamped:true`. Fullscreen on a non-16:9 viewport is letterboxed (or covered for ≤2% mismatch) and a banner explains why | M3/M4 |
-| GPU color conversion BGRA→NV12 and hardware MFT encoder | **NOT IMPLEMENTED**; CPU readback + OpenH264 | M2 |
-| Zero raw-frame CPU readback | **NOT IMPLEMENTED** | M2 |
-| Dirty-rect partial updates, pointer-only frame skipping, cached-frame IDR on PLI/FIR | **NOT IMPLEMENTED**; whole frames only, no RTCP feedback handling | M2 |
-| Adaptive bitrate, 60↔30 fps fallback, same-aspect encode downscale | **NOT IMPLEMENTED** | M2/M3 |
-| Tauri 2 host UI, QR code, dashboard, arrangement canvas | **NOT IMPLEMENTED**; host is a console binary that prints URL/PIN; browser page is the only UI | M5/M7 |
-| Arrangement persistence, snapshot/restore, session journal, cleanup | **NOT IMPLEMENTED** | M5/M7 |
-| QR one-time token, PIN rotation, rate limiting/lockout, session tokens, single-client admission, Origin check, input approval | **NOT IMPLEMENTED**; any number of clients can connect and input is auto-enabled after WebRTC connects | M7 (approval UI earlier) |
-| Host cursor shape/position channel and client cursor overlay | **NOT IMPLEMENTED**; the streamed desktop may not show the remote cursor | M6 |
-| Cursor-only DXGI frame handling / cursor bitmap extraction | **NOT IMPLEMENTED**; pointer-only frames are skipped | M6 |
-| Native touch/pen injection, Unicode/IME text, scan-code layout correctness, client-selected layouts, acks, elevated helper | **NOT IMPLEMENTED**; pointer events from touch are sent as mouse button events; UIPI applies | M6 |
-| HTTP multi-client server, reconnect, ICE restart, sleep/wake recovery | **NOT IMPLEMENTED**; reload/reconnect manually | M7 |
-| macOS/Linux backends | **NOT IMPLEMENTED** | M8 |
-| Installer, Authenticode, firewall rule, diagnostics, local-only telemetry | **NOT IMPLEMENTED**; logs go to stderr | M7 |
+### Option A — Run the packaged binary (fastest)
 
-## Requirements
-
-- Windows 10/11 x64.
-- Rust stable (verified with **rustc 1.100.1**). On a normal machine use the default `x86_64-pc-windows-msvc` toolchain with **Visual Studio Build Tools** and the **Desktop development with C++** workload (provides `link.exe`, `cl.exe`, Windows SDK). The `openh264` crate is built from C/C++ source, so a C++ compiler is required.
-- Optional: Node.js only for `node --check client/client.js`.
-- No admin privileges, driver installation or AWS/cloud resources are needed for this starter.
-
-## Build and run
+If a locally built `dist/` folder exists (containing `project-monitor.exe` and its runtime DLLs):
 
 ```powershell
-# from the repository root (PowerShell)
-cargo check
-cargo test
-cargo build --release
-
-# terminal / host: auto-picks a private physical LAN IPv4; prints URL + PIN
-.\target\release\project-monitor.exe --pin 1234
-
-# or use a synthetic moving color pattern instead of screen capture
-.\target\release\project-monitor.exe --test-pattern --pin 1234
-
-# force a specific adapter / port
-.\target\release\project-monitor.exe --bind 192.168.1.16 --port 7443 --pin 1234
-
-# quick DXGI primary-capture probe (prints actual result, then exits)
-.\target\release\project-monitor.exe --probe-capture
-
-# enumerate displays only (safe; no changes)
-cargo run --release --bin layout-demo
-# move a display whose name contains "Virtual" — WARNING: changes your real layout
-# and does NOT auto-restore in this starter. Note positions first.
-cargo run --release --bin layout-demo -- --set "Virtual" --x -1080 --y 0
+.\dist\project-monitor.exe --pin 1234
 ```
 
-Expected host output:
+### Option B — Build and run from source
+
+`Cargo.toml` defines two binaries (`project-monitor` and `layout-demo`) with no `default-run`, so pass `--bin project-monitor` to `cargo run`:
+
+```powershell
+# Using default MSVC toolchain (Visual Studio Build Tools installed)
+cargo run --release --bin project-monitor -- --pin 1234
+
+# Or using the GNU toolchain (MSYS2 GCC, no Visual Studio required)
+rustup default stable-x86_64-pc-windows-gnu
+cargo run --release --bin project-monitor -- --pin 1234
+```
+
+*(Add `--test-pattern` to preview with a synthetic moving color pattern instead of capturing your screen.)*
+
+### Open the UIs
+
+Startup prints something like this:
 
 ```text
 Project Monitor — Stage 4 starter (NOT PRODUCTION)
-  URL : https://192.168.1.16:7443/
-  PIN : 1234
+  Viewer URL : https://192.168.1.16:7443/
+  Host UI    : https://192.168.1.16:7443/ui#key=0123456789abcdef0123456789abcdef
+  PIN        : 1234
   Media source: DXGI primary-monitor capture (falls back to test pattern if unavailable)
   Encoder: OpenH264 software, fixed 1280x720@30 (no GPU/hardware path)
-  Browser: accept the self-signed certificate warning once, then enter PIN.
+  Input forwarding is locked until approved in the Host UI.
+  Browser: accept the self-signed certificate warning once.
+  Stop with Ctrl-C.
 ```
 
-Open the printed URL on the **same machine or any device on the same LAN**. Accept the browser’s self-signed certificate warning, enter the PIN and press **Connect**. Click **Fullscreen** on the stage if desired. First frame typically appears within a few seconds after the WebRTC connection completes.
+1. **Host Console** — Copy the full `Host UI` URL (including `#key=...`) into a browser on your PC.
+2. **Viewer** — Open the `Viewer URL` (or scan the QR code in the Host Console) on the phone, tablet, or second device you want to use as a display.
+3. **Certificate warning** — Proceed past the browser's self-signed TLS warning once per run.
+4. **Connect** — Enter the 4-digit PIN in the Viewer and click **Connect**.
+5. **Input (optional)** — Input starts locked (`LOCKED (approve in Host UI)`). Toggle **Input approval** on in the Host Console to allow remote mouse, wheel, touch-as-mouse, and keyboard input.
+6. **Stop** — Press `Ctrl+C` in the terminal.
 
-- Windows Defender Firewall may prompt for `project-monitor.exe`; allow **private networks** only. If you use the NSIS/Tauri installer later, add a scoped rule.
-- The host binds HTTPS/WSS **and** WebRTC UDP to the selected LAN IPv4. If the adapter picker is wrong, pass `--bind`.
-- Each run generates a new self-signed certificate, so the browser warning/cert exception repeats until certificate persistence (M7) is implemented.
-- The client page is served from the host, so the Host/IP field is normally already correct. If you type another IP, the page redirects to `https://<that-ip>:7443/#pin=...`; the PIN stays in the URL fragment (not sent in HTTP), is consumed on load, then removed from the address bar. You still have to accept that host’s certificate warning.
+> Keep the `Host UI` URL private — `#key=<host_key>` changes on every run and unlocks the Host Console APIs. The fragment is moved into `sessionStorage` and stripped from the address bar on load. If you visit `/ui` without `#key=`, paste the 32-character key into the Unlock prompt.
 
-## Try this first (manual checklist)
+---
 
-1. **Build**: `cargo check`, `cargo test`, `cargo build --release` succeed; `node --check client/client.js` succeeds.
-2. **Test pattern**: run `--test-pattern --bind 127.0.0.1 --pin 1234` for a same-machine check. Open `https://127.0.0.1:7443/`, accept the warning, enter `1234`. Moving color pattern appears; HUD shows FPS ≈ 30, decode ms, RTT, mode `1280×720@30 (req …, clamped)`, input `ON (starter auto-approved)`.
-   - Optional signaling-only smoke test (no WebRTC answer): with the host still running on `127.0.0.1`, run `node scripts/signaling-smoke.mjs https://127.0.0.1:7443 1234 0000`. It checks `/healthz`, wrong-PIN rejection, `hello_ack`, `mode_applied` and an `offer`.
-3. **Wrong PIN**: enter `0000` (or any wrong PIN). The page shows `auth_failed: invalid PIN`; no second WebSocket session is created. (There is no lockout in the starter; reconnect attempt is unlimited.)
-4. **Primary capture**: run `--pin 1234` without `--test-pattern`. `--probe-capture` should first confirm DXGI capture; normal run shows your primary desktop. Move a window and confirm video updates.
-5. **Static desktop**: leave the desktop unchanged. No new video frames are encoded while there is no desktop present; the last frame stays on screen. Move the mouse only: the starter skips pointer-only frames (cursor channel not implemented), so the remote cursor is not visible in the video.
-6. **Input**: click the video once, then move the mouse, click/drag, use the wheel, and type into Notepad. With one monitor this should control that monitor. On a multi-monitor host, primary-capture input is normalized over the **full virtual desktop**, so pointer positions can land outside the captured primary — this is a starter limitation fixed by VDD/virtual-output capture (M4/M6).
-7. **Blur/release**: while holding a key, click another window/tab. The client sends `release_all`; no stuck keys/buttons remain after reconnect.
-8. **Second device**: open the same URL on Android Chrome (or another LAN device). Accept the certificate warning and join with the PIN. Because starter allows multiple clients, open only one for meaningful FPS numbers.
-9. **Resize / rotate**: enter fullscreen or rotate a phone. The browser sends a new `mode_request`; the HUD continues to show the fixed 1280×720 mode (`clamped:true`). The page letterboxes when the aspect is materially different and displays an explanatory banner. Dynamic matching is **NOT IMPLEMENTED**.
-10. **Disconnect/reload**: press Disconnect, then Connect and enter the PIN again. Release-all is sent before channels close. Refresh also works.
-11. **10-minute run**: watch host log (`frames=… keyframes=… kbps~…`) and browser HUD. There should be no crash; software encoder speed depends on the CPU. Compare `--test-pattern` vs real desktop to separate capture cost.
-12. **DXGI edge cases**: lock the workstation (`Win+L`) or trigger UAC while streaming. The starter logs `capture error` and the media thread stops; video freezes. Reload/reconnect after unlock to recover. In-place duplication rebuild is **NOT IMPLEMENTED** (M2/M4).
-13. **Layout demo**: `cargo run --release --bin layout-demo` lists displays and positions without changing anything. Only run `--set` on a test machine; note the printed original `(x,y)` so you can restore it with another `--set` call. The demo uses `ChangeDisplaySettingsExW`, not `SetDisplayConfig`/journal restore.
-14. **Network hygiene**: with the client idle or streaming, confirm no outbound internet connections (e.g. Resource Monitor/TCPView) other than LAN/WSS and WebRTC UDP between host and client. `iceServers` is empty.
+## UI Surfaces
 
-## Protocol used by the starter
+| Surface | URL | Description |
+|---|---|---|
+| **Viewer** | `https://<lan-ip>:7443/` | Glassmorphism connect screen, full-bleed `<video>` stage, fullscreen toggle, floating HUD (FPS, decode ms, RTT, mode, input status), mouse/touch/wheel/keyboard forwarding (only when approved). |
+| **Host Console** | `https://<lan-ip>:7443/ui#key=<host_key>` | Glassmorphism dashboard with live connection state, viewer link, PIN, locally generated QR SVG, live encoded-FPS sparkline, session stats, **Input approval** toggle, and **Disconnect** button. |
 
-The full v1 schema is in Stage 2. This starter implements a subset over WSS JSON:
+- The QR code encodes the **Viewer URL only** (no PIN and no host key).
+- If you edit files in `client/`, rebuild the Rust binary so `include_str!` picks up the changes.
 
-`hello` (client → host; includes `pin`, `client_id`, `device`, `caps`) → `hello_ack` → `mode_applied` → `offer` (host → client, `sdp`) → `answer` (client → host, `sdp`) → `input_mode`; then 1 Hz `stats` from host, and `stats`/`mode_request` from client. Errors use `{ "v":1, "type":"error", "body":{"code","message"} }`. Input and cursor-less pointer/key messages use the two data channels and the same `input_event` bodies described in Stage 2 (`pointer_move`, `button`, `wheel`, `key`, `release_all`).
+---
 
-## Exact direct dependencies
+## CLI Options
 
-From `Cargo.toml` (Cargo.lock records exact resolved versions):
+| Option | Default | Description |
+|---|---|---|
+| `--bind <IPv4>` | Auto-selected | Bind HTTPS/WSS and WebRTC UDP to a specific LAN IPv4 address. |
+| `--port <u16>` | `7443` | HTTPS/WSS port. |
+| `--pin <4 digits>` | Random | Set a specific 4-digit viewer PIN (printed at startup). |
+| `--test-pattern` | Off | Stream a moving synthetic gradient instead of capturing the primary monitor. |
+| `--probe-capture` | Off | Probe DXGI primary-monitor capture for up to 2 seconds, print results, and exit. |
+| `--help`, `-h` | — | Print CLI usage and exit. |
 
-| Crate | Requirement | Resolved in this build | Why |
-|---|---|---|---|
-| `anyhow` | `1.0.105` | 1.0.105 | Error context |
-| `async-trait` | `0.1` | 0.1.92 | `webrtc-rs` event handler impl |
-| `axum` | `0.8.9` (feature `ws`) | 0.8.9 | HTTPS router + WebSocket signaling |
-| `axum-server` | `0.9.2` (feature `tls-rustls-ring`) | 0.9.2 | TLS server |
-| `futures-util` | `0.3.34` | 0.3.34 | WebSocket split/sink/stream |
-| `if-addrs` | `0.16.0` | 0.16.0 | Enumerate interface addresses |
-| `openh264` | `0.9.10` | 0.9.10 | Software H.264 encoder (builds OpenH264 from source) |
-| `rand` | `0.9.2` | 0.9.5 | PIN, SSRC, session id |
-| `rcgen` | `0.14.12` | 0.14.12 | Self-signed certificate generation |
-| `rtc` | `0.21.4` | 0.21.4 | WebRTC protocol types (`RTCDataChannelInit`, SDP, `Sample`) |
-| `serde` | `1.0` (derive) | 1.0.230 | JSON structs |
-| `serde_json` | `1.0` | 1.0.157 | Control messages |
-| `tokio` | `1.54.2` (features `rt-multi-thread`, `macros`, `net`, `sync`, `time`, `signal`, `fs`) | 1.54.2 | Async runtime |
-| `tracing` / `tracing-subscriber` | `0.1` / `0.3.24` (env-filter) | 0.1.45 / 0.3.24 | Logging |
-| `webrtc` | `0.21.4` | 0.21.4 | WebRTC peer, H.264 static-sample track, data channels |
-| `windows` (Windows only) | `0.58` | 0.58.0 | DXGI Desktop Duplication, `SendInput`, display enumeration/position, COM |
+### Display Layout Demo Binary
 
-`windows` features enabled: `Win32_Foundation`, `Win32_Graphics_Direct3D`, `Win32_Graphics_Direct3D11`, `Win32_Graphics_Dxgi`, `Win32_Graphics_Dxgi_Common`, `Win32_Graphics_Gdi`, `Win32_System_Com`, `Win32_UI_Input_KeyboardAndMouse`, `Win32_UI_WindowsAndMessaging`.
+```powershell
+# Safe: lists connected displays and coordinates without changing anything
+cargo run --release --bin layout-demo
 
-## Source map
+# WARNING: modifies your real display layout and does NOT auto-restore.
+# Note the original (x, y) first so you can move it back.
+cargo run --release --bin layout-demo -- --set "Virtual" --x -1080 --y 0
+```
 
-| File | Role |
+---
+
+## Requirements
+
+- **OS:** Windows 10/11 x64
+- **Rust:** Stable (verified with `rustc 1.100.1`; `edition = "2024"`, MSRV `1.85`)
+- **C/C++ Toolchain** (required because `openh264` builds C/C++ source) — choose **one**:
+  - **MSVC (default):** `x86_64-pc-windows-msvc` with **Visual Studio Build Tools** and the **Desktop development with C++** workload (`link.exe`, `cl.exe`, Windows SDK).
+  - **GNU (no Visual Studio required):** `x86_64-pc-windows-gnu` with **MSYS2** (`C:\msys64\ucrt64\bin` on `PATH` providing `gcc.exe` / `x86_64-w64-mingw32-gcc.exe` and `ar.exe`).
+- **Optional:** Node.js 22+ for syntax checks and `scripts/signaling-smoke.mjs`.
+- No admin rights, driver installs, or cloud accounts are required for this starter.
+
+---
+
+## What Works vs. What Is Not Implemented
+
+### Implemented
+
+- Automatic physical private LAN IPv4 selection with loopback/virtual adapter filtering (`src/lan.rs`; `--bind` overrides).
+- Per-run self-signed ECDSA P-256 certificate with SANs for the LAN IP and localhost (`src/tls.rs`).
+- HTTPS + WSS server (`axum` + `axum-server` + `rustls`), `/healthz`, PIN-gated `hello` over WSS, and capability/`mode_request` handshake (currently replies with fixed `1280x720@30`, `clamped: true`).
+- Primary-monitor capture via **DXGI Desktop Duplication** (`src/capture_win.rs`) behind the `CaptureSource` trait, with CPU BGRA→I420 conversion and automatic fallback to a moving test pattern (`--test-pattern` forces it).
+- Software H.264 encoding via **OpenH264** (`1280x720@30`, 2.5 Mbps, baseline profile/level 3.1, 2 s intra period).
+- **WebRTC (`webrtc-rs` 0.21.4)** host peer: single H.264 send track, `ptr` (unreliable/unordered) and `ctl` (reliable/ordered) data channels, non-trickle SDP offer/answer, LAN host candidates only (`iceServers: []`).
+- Host Console APIs protected by `X-Host-Key` (per-run key): live status, locally generated QR SVG (`qrcode`), input approval toggle (off by default per session), and disconnect.
+- Windows `SendInput` injection (`src/input.rs`) over the virtual desktop (including negative origins), wheel, limited US-layout key mapping, and `release_all` tracking on blur/lock/disconnect.
+- 1 Hz host stats over WSS + 2-second log lines; Viewer `RTCPeerConnection.getStats()` HUD (FPS, RTT, jitter, loss, decode ms).
+- `layout-demo` utility for enumerating displays and testing two-step `ChangeDisplaySettingsExW` positioning.
+- Unit tests for adapter filtering, I420 conversion, key mapping, and absolute-coordinate clamping.
+
+### Not Implemented Yet
+
+| Area | Current State |
 |---|---|
-| `src/main.rs` | CLI, TLS startup, prints URL/PIN, `--probe-capture` |
-| `src/lan.rs` | LAN adapter filter + selection (unit tested) |
-| `src/tls.rs` | Runtime self-signed cert |
-| `src/protocol.rs` | Starter JSON structs/builders; fixed mode constants |
-| `src/signaling.rs` | Axum routes, PIN gate, session orchestration, WSS stats/control |
-| `src/webrtc_session.rs` | `webrtc-rs` peer, H.264 track + payloader writer, data channels |
-| `src/media.rs` | `CaptureSource` trait, test pattern, BGRA→I420, OpenH264 pipeline, media thread |
-| `src/capture_win.rs` | DXGI Desktop Duplication primary-output capture (CPU readback) |
-| `src/input.rs` | `SendInput` injection + key-code map (starter-limited) |
-| `src/bin/layout_demo.rs` | Enumerate displays; two-step `ChangeDisplaySettingsExW` positioning with readback |
-| `client/index.html`, `style.css`, `client.js` | Dependency-free browser client |
+| Virtual Display Driver (VDD) | Not implemented; captures the primary monitor only. |
+| Dynamic resolution / aspect solver | Fixed `1280x720@30` (`clamped: true`); non-16:9 viewports letterbox. |
+| GPU conversion & hardware encoder | CPU readback + OpenH264 software encoding only. |
+| Dirty rects, cursor overlay, PLI/FIR | Whole frames only; pointer-only frames skipped; no RTCP feedback handling. |
+| Adaptive bitrate / frame rate | Fixed bitrate and 30 fps. |
+| Native desktop shell / tray / arrangement UI | Browser-based Host Console and Viewer only. |
+| Hardened pairing & session security | No PIN rate limiting/lockout, one-time QR token, cert pinning, session token, single-client admission, or Origin/CSRF check on `/ws`. |
+| Reconnect / sleep-wake / DXGI rebuild | Manual reload/reconnect after `Win+L`, UAC, or disconnect. |
+| Native touch/pen, Unicode/IME, layouts | Touch events map to mouse buttons; US-layout `KeyboardEvent.code` only; UIPI applies. |
+| macOS/Linux backends & installer | Windows only; logs go to stderr. |
 
-## Why some choices differ from the target architecture
+---
 
-- **CPU BGRA→I420 + OpenH264** instead of D3D11 video processor + Media Foundation MFT. This keeps Stage 4 compilable and debuggable without GPU driver surface/COM interop; M2 replaces it.
-- **Fixed 1280×720@30** instead of dynamic aspect matching. Real matching needs the VDD mode catalog and `ChangeDisplaySettingsEx` (M3/M4). The client therefore uses `object-fit: contain` for arbitrary viewports and explains the clamping rather than pretending it matched.
-- **No Tauri shell**. The host is a headless binary and the client page is the only interactive UI. Tauri + React canvas are M5/M7 work; Stage 4’s host requirements (LAN IP, HTTPS/WSS, PIN, caps, capture trait, encode, WebRTC track, stats) are met without pulling in the webview toolchain.
-- **Synchronous, single media thread** with encoded frames crossing a bounded Tokio channel to a `webrtc-rs` sample writer. This mirrors the target thread boundary; the target adds a bounded admission policy that skips raw frames before encode.
+## Architecture & API
 
-## Security notes (read before testing on shared Wi-Fi)
+```text
+Primary Desktop (DXGI) / Test Pattern
+        │  BGRA frames (CPU readback)
+        ▼
+  BGRA → I420 + OpenH264 (1280×720@30, CPU)
+        │  H.264 encoded samples (bounded channel)
+        ▼
+  WebRTC Peer (webrtc-rs 0.21.4, LAN UDP, DTLS)
+    ├── H.264 video track  ───────────────────► Viewer (<video>)
+    └── DataChannels: ptr / ctl ◄────────────── Input events (when approved)
 
-- The page and PIN are sent over TLS, but the certificate is self-signed and regenerated every run; there is no certificate pinning or fingerprint comparison UI.
-- The PIN is visible in the host console. There is no rate limit, lockout, PIN rotation, one-time QR token, session token, or Origin/CSRF check.
-- WebRTC media/data are DTLS protected. WebRTC UDP is bound to the selected LAN IP, but WSS/HTTPS is also bound to that IP.
-- Input is enabled automatically on connect. Input is injected with `SendInput`; UAC/secure desktop cannot be driven and elevated windows are protected by UIPI. Stop the host when not testing.
+HTTPS + WSS Server (axum + rustls, per-run self-signed cert)
+    ├── /          Viewer UI (embedded)
+    ├── /ui        Host Console UI (embedded, #key=<host_key>)
+    ├── /ws        JSON signaling (hello → hello_ack → mode_applied → offer/answer → stats)
+    ├── /healthz   Health check ("ok")
+    └── /api/host/* Host Console API (requires X-Host-Key header)
+```
+
+### Signaling Flow (`/ws`)
+
+`hello` (client → host with `pin`, `client_id`, `device`, `caps`) → `hello_ack` → `mode_applied` → `offer` (host → client) → `answer` (client → host) → `input_mode` (`enabled: false` by default). Host sends 1 Hz `stats`; client may send `stats` and `mode_request`. Errors use `{ "v": 1, "type": "error", "body": { "code", "message" } }`. Input messages use `input_event` bodies (`pointer_move`, `button`, `wheel`, `key`, `release_all`).
+
+### Host Console API
+
+All `/api/host/*` routes require the `X-Host-Key: <host_key>` header:
+
+| Route | Purpose |
+|---|---|
+| `GET /api/host/status` | Host metadata, viewer URL, PIN, tracked session state, uptime, input state, and media snapshot. |
+| `GET /api/host/qr.svg` | Locally generated QR SVG encoding the viewer URL. |
+| `POST /api/host/input` | Body `{ "enabled": bool }` — approve or lock input forwarding (releases pressed keys/buttons when locking). |
+| `POST /api/host/disconnect` | Close and clean up the active session. |
+
+---
+
+## Development & Verification
+
+```powershell
+# Syntax checks (mirrors CI)
+node --check client/client.js
+node --check scripts/signaling-smoke.mjs
+
+# Format, type-check, test, build
+cargo fmt --all -- --check
+cargo check --all-targets --locked
+cargo test --locked
+cargo build --bins --locked
+```
+
+### Optional Signaling Smoke Test (Node 22+)
+
+With the host running on `127.0.0.1` (`--bind 127.0.0.1 --pin 1234 --test-pattern`):
+
+```powershell
+node scripts/signaling-smoke.mjs https://127.0.0.1:7443 1234 0000
+```
+
+This verifies `/healthz`, wrong-PIN rejection, `hello_ack`, `mode_applied`, and receipt of an SDP `offer` (no WebRTC answer).
+
+### Quick Manual Checklist
+
+1. Run with `--test-pattern --pin 1234` and open the printed **Host UI** URL — verify "Waiting for viewer", PIN, and QR.
+2. Open the **Viewer URL** in another tab/device, accept the TLS warning, and enter `1234` — verify moving pattern, FPS/RTT HUD, and `LOCKED (approve in Host UI)`.
+3. Test wrong PIN (`0000`) — expect `auth_failed: invalid PIN`.
+4. Toggle **Input approval** on in the Host Console, interact, then toggle off or blur the tab — verify input works while approved and no keys/buttons stay stuck.
+5. Run without `--test-pattern` (try `--probe-capture` first) to test real primary-screen capture.
+6. Press **Disconnect** in the Host Console — verify the viewer returns to the connect screen.
+7. Confirm `GET /api/host/status` without `X-Host-Key` returns HTTP `401`.
+
+---
+
+## Troubleshooting
+
+- **`error: linker 'link.exe' not found`** — Your active Rust toolchain is `stable-x86_64-pc-windows-msvc` without Visual Studio Build Tools. Either install **Build Tools for Visual Studio** (*Desktop development with C++*) or switch to your installed GNU toolchain:
+  ```powershell
+  rustup default stable-x86_64-pc-windows-gnu
+  ```
+- **`error: 'cargo run' could not determine which binary to run`** — Pass `--bin project-monitor` (or `--bin layout-demo`).
+- **Missing `x86_64-w64-mingw32-ar` (MSYS2/GNU)** — If a local `.cargo/config.toml` specifies `ar = "x86_64-w64-mingw32-ar"` and MSYS2 only provides `ar.exe`, change that line to `ar = "ar"` (or `ar = "x86_64-w64-mingw32-gcc-ar"`).
+- **`os error 225` ("virus or potentially unwanted software")** — Common Windows Defender false positive on freshly compiled Rust build scripts (especially GNU/MinGW, e.g., `quinn-udp`). Check **Windows Security → Virus & threat protection → Protection history**, add a folder exclusion for your `target` directory (or move it out of OneDrive with `$env:CARGO_TARGET_DIR = "C:\dev\pm-target"` and exclude that), then run `cargo clean -p quinn-udp` and rebuild. MSVC builds generally hit fewer false positives.
+- **Cannot connect from phone/tablet** — Allow `project-monitor.exe` through Windows Defender Firewall on **Private networks** only, verify both devices are on the same LAN, and pass `--bind <correct-lan-ip>` if the wrong adapter was chosen.
+- **Self-signed certificate warning repeats** — Expected; a new certificate is generated every launch.
+- **Pointer lands on the wrong monitor (multi-monitor hosts)** — Primary-capture input is mapped across the full virtual desktop (known starter limitation).
+- **Stream freezes after `Win+L` or UAC** — DXGI duplication stops on secure-desktop transitions; reload/reconnect after unlocking.
+
+---
+
+## Project Structure
+
+```text
+.
+├── .github/workflows/ci.yml      # Windows CI: node --check, rustfmt, check, test, build
+├── Cargo.toml / Cargo.lock       # Crate manifest (binaries: project-monitor, layout-demo)
+├── client/
+│   ├── index.html                # Embedded Viewer page
+│   ├── style.css                 # Viewer glassmorphism styles
+│   ├── client.js                 # Viewer WebRTC/signaling/input logic (no deps)
+│   ├── host.html                 # Embedded Host Console page
+│   ├── host.css                  # Host Console glassmorphism styles
+│   └── host.js                   # Host Console dashboard, chart, host-key gate
+├── scripts/
+│   └── signaling-smoke.mjs       # Optional Node 22+ signaling smoke test
+└── src/
+    ├── main.rs                   # CLI, TLS startup, host-key gen, --probe-capture
+    ├── lan.rs                    # LAN IPv4 selection & adapter filtering
+    ├── tls.rs                    # Runtime self-signed ECDSA P-256 certificate
+    ├── protocol.rs               # Starter JSON message structs & fixed mode constants
+    ├── signaling.rs              # Axum routes, PIN gate, Host Console API, session wiring
+    ├── webrtc_session.rs         # webrtc-rs peer, H.264 track, ptr/ctl data channels
+    ├── media.rs                  # CaptureSource trait, test pattern, BGRA→I420, OpenH264
+    ├── capture_win.rs            # DXGI Desktop Duplication capture (CPU readback)
+    ├── input.rs                  # SendInput injection + approval gate + release-all
+    └── bin/layout_demo.rs        # Display enumeration & ChangeDisplaySettingsExW demo
+```
+
+---
+
+## Key Dependencies
+
+| Crate | Purpose |
+|---|---|
+| `axum` (`ws`), `axum-server` (`tls-rustls-ring`), `tokio` | HTTPS/WSS server, async runtime, routing |
+| `webrtc`, `rtc`, `async-trait` | WebRTC peer, H.264 track, data channels |
+| `openh264` | Software H.264 encoder (compiled from C/C++ source) |
+| `windows` (0.58) | DXGI Desktop Duplication, `SendInput`, display APIs, COM |
+| `rcgen`, `rand`, `qrcode` | Self-signed TLS cert, PIN/host key/IDs, local QR SVG |
+| `serde`, `serde_json`, `if-addrs`, `anyhow`, `tracing` | Serialization, LAN interface discovery, errors, logging |
+
+---
+
+## Security Notes
+
+- Every run generates a fresh self-signed certificate; there is no certificate pinning or fingerprint verification UI.
+- The 4-digit PIN has no rate limiting, lockout, or rotation, and `/ws` has no Origin/CSRF check or single-client admission limit.
+- All `/api/host/*` routes require the per-run `X-Host-Key` printed in the terminal (`#key=...`). Do not share the Host UI URL.
+- WebRTC media and data channels are DTLS-encrypted over UDP bound to the selected LAN IP.
+- Remote input is **off by default** on every session and must be approved in the Host Console; UAC/secure desktops cannot be controlled (UIPI applies). Stop the host when not testing.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).

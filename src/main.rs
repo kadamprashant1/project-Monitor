@@ -2,8 +2,9 @@
 //!
 //! WARNING: This is a development starter, not a secure product.
 //! It binds to your LAN, uses a self-signed certificate, accepts a 4-digit PIN
-//! without rate limiting, auto-enables input, and streams your primary screen
-//! through a CPU software encoder. Read README.md before running it.
+//! without rate limiting, keeps input locked until you approve it in the Host
+//! UI (/ui), and streams your primary screen through a CPU software encoder.
+//! Read README.md before running it.
 
 mod capture_win;
 mod input;
@@ -120,18 +121,30 @@ async fn main() -> Result<()> {
         .await
         .context("build rustls config")?;
 
+    let host_key = format!(
+        "{:016x}{:016x}",
+        rand::random::<u64>(),
+        rand::random::<u64>()
+    );
     let state = Arc::new(AppState {
         pin: cli.pin.clone(),
         lan_ip: IpAddr::V4(lan_ip),
+        port: cli.port,
         test_pattern: cli.test_pattern,
+        host_key: host_key.clone(),
+        runtime: Default::default(),
     });
     let app = signaling::router(state);
     let addr = SocketAddr::new(IpAddr::V4(lan_ip), cli.port);
 
     println!();
     println!("Project Monitor — Stage 4 starter (NOT PRODUCTION)");
-    println!("  URL : https://{lan_ip}:{}/", cli.port);
-    println!("  PIN : {}", cli.pin);
+    println!("  Viewer URL : https://{lan_ip}:{}/", cli.port);
+    println!(
+        "  Host UI    : https://{lan_ip}:{}/ui#key={}",
+        cli.port, host_key
+    );
+    println!("  PIN        : {}", cli.pin);
     println!(
         "  Media source: {}",
         if cli.test_pattern {
@@ -141,7 +154,8 @@ async fn main() -> Result<()> {
         }
     );
     println!("  Encoder: OpenH264 software, fixed 1280x720@30 (no GPU/hardware path)");
-    println!("  Browser: accept the self-signed certificate warning once, then enter PIN.");
+    println!("  Input forwarding is locked until approved in the Host UI.");
+    println!("  Browser: accept the self-signed certificate warning once.");
     println!("  Stop with Ctrl-C.");
     println!();
 

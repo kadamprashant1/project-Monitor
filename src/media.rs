@@ -214,18 +214,31 @@ pub struct MediaStats {
     pub bytes: AtomicU64,
     pub encode_ms_x100: AtomicU64,
     pub last_encode_unix_ms: AtomicU64,
+    source: std::sync::Mutex<String>,
 }
 
 impl MediaStats {
+    pub fn set_source(&self, name: &str) {
+        if let Ok(mut guard) = self.source.lock() {
+            *guard = name.to_string();
+        }
+    }
+
     pub fn snapshot(&self) -> serde_json::Value {
         let frames = self.frames.load(Ordering::Relaxed);
         let bytes = self.bytes.load(Ordering::Relaxed);
+        let source = self
+            .source
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or_default();
         serde_json::json!({
             "frames_encoded": frames,
             "keyframes": self.keyframes.load(Ordering::Relaxed),
             "bytes_encoded": bytes,
             "encode_ms_last": self.encode_ms_x100.load(Ordering::Relaxed) as f64 / 100.0,
             "last_encode_unix_ms": self.last_encode_unix_ms.load(Ordering::Relaxed),
+            "source": source,
             "encoder": "openh264-software",
             "mode": "1280x720@30 (fixed starter mode)",
             "not_implemented": ["GPU convert", "hardware encoder", "adaptive bitrate", "PLI/FIR"]
@@ -327,6 +340,7 @@ fn media_thread_main(
         }
     };
     tracing::info!("media source: {}", source.name());
+    stats.set_source(source.name());
 
     let mut encoder = SoftwareEncoder::new(width, height, fps, bitrate_kbps)?;
     let period = Duration::from_millis(1000 / fps.max(1) as u64);

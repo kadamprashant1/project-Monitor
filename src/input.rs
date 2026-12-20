@@ -23,18 +23,30 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 
 #[derive(Default)]
 pub struct InputInjector {
+    enabled: bool,
     keys_down: HashSet<String>,
     buttons_down: HashSet<String>,
 }
 
 impl InputInjector {
+    /// Input is locked until the host UI explicitly approves the session.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn set_enabled(&mut self, enabled: bool) {
+        if self.enabled && !enabled {
+            self.release_all();
+        }
+        self.enabled = enabled;
     }
 
     /// Handle one `{"type":"input_event","body":{...}}` DataChannel message.
     /// Returns `true` if it was recognized as an input event.
     pub fn handle_message(&mut self, text: &str) -> bool {
+        if !self.enabled {
+            return false;
+        }
         let Ok(value) = serde_json::from_str::<Value>(text) else {
             return false;
         };

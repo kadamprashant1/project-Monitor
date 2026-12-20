@@ -6,7 +6,10 @@
  *
  * NOT IMPLEMENTED: QR pairing, dynamic stream resizing, host cursor
  * shape/position overlay, native touch/pen injection, IME/text commit,
- * host-approval UI, reconnect, Keyboard Lock.
+ * reconnect, Keyboard Lock.
+ *
+ * Host approval for input forwarding IS implemented: the host dashboard
+ * toggles input_mode, and this page only forwards input while it is enabled.
  *
  * This file is intentionally dependency-free and served by the Rust host.
  */
@@ -415,7 +418,7 @@
   function setInputEnabled(enabled) {
     const wasEnabled = inputEnabled;
     inputEnabled = enabled;
-    setText(hud.input, enabled ? 'ON (starter auto-approved)' : 'off (host has not approved)');
+    setText(hud.input, enabled ? 'ON (approved by host)' : 'LOCKED (approve in Host UI)');
     if (wasEnabled && !enabled) releaseAll('host_disabled');
   }
 
