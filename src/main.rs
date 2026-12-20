@@ -43,11 +43,15 @@ impl Cli {
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--bind" => {
-                    let value = args.next().ok_or_else(|| anyhow!("--bind needs an IPv4 address"))?;
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow!("--bind needs an IPv4 address"))?;
                     cli.bind = Some(value.parse().context("parse --bind IPv4")?);
                 }
                 "--port" => {
-                    let value = args.next().ok_or_else(|| anyhow!("--port needs a number"))?;
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow!("--port needs a number"))?;
                     cli.port = value.parse().context("parse --port")?;
                 }
                 "--pin" => {
@@ -84,13 +88,11 @@ impl Cli {
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                EnvFilter::new(
-                    "info,webrtc=warn,rtc=warn,rtc_sctp=warn,rtc_dtls=warn,rtc_ice=warn,rtc_srtp=warn",
-                )
-            }),
-        )
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+            EnvFilter::new(
+                "info,webrtc=warn,rtc=warn,rtc_sctp=warn,rtc_dtls=warn,rtc_ice=warn,rtc_srtp=warn",
+            )
+        }))
         .compact()
         .init();
 
@@ -143,8 +145,7 @@ async fn main() -> Result<()> {
     println!("  Stop with Ctrl-C.");
     println!();
 
-    let server = axum_server::bind_rustls(addr, tls_config)
-        .serve(app.into_make_service());
+    let server = axum_server::bind_rustls(addr, tls_config).serve(app.into_make_service());
 
     tokio::select! {
         result = server => {
@@ -173,7 +174,13 @@ fn probe_capture() -> Result<()> {
     while start.elapsed() < Duration::from_secs(2) {
         match cap.next_frame(250)? {
             Some(frame) => {
-                println!("frame {}: {}x{} BGRA bytes={}", captured + 1, frame.width, frame.height, frame.bgra.len());
+                println!(
+                    "frame {}: {}x{} BGRA bytes={}",
+                    captured + 1,
+                    frame.width,
+                    frame.height,
+                    frame.bgra.len()
+                );
                 captured += 1;
                 if captured >= 3 {
                     break;

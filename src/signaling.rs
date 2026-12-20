@@ -18,12 +18,12 @@ use crate::protocol::{
     hello_ack, mode_applied,
 };
 use crate::webrtc_session::PeerSession;
+use axum::Router;
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderValue, header};
 use axum::response::{Html, IntoResponse};
 use axum::routing::get;
-use axum::Router;
 use futures_util::{SinkExt, StreamExt};
 use rtc::peer_connection::sdp::RTCSessionDescription;
 use serde_json::{Value, json};
@@ -58,14 +58,20 @@ async fn index() -> Html<&'static str> {
 
 async fn client_js() -> impl IntoResponse {
     (
-        [(header::CONTENT_TYPE, HeaderValue::from_static("application/javascript; charset=utf-8"))],
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/javascript; charset=utf-8"),
+        )],
         CLIENT_JS,
     )
 }
 
 async fn client_css() -> impl IntoResponse {
     (
-        [(header::CONTENT_TYPE, HeaderValue::from_static("text/css; charset=utf-8"))],
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("text/css; charset=utf-8"),
+        )],
         CLIENT_CSS,
     )
 }
@@ -119,7 +125,11 @@ async fn run_session(mut socket: WebSocket, state: Arc<AppState>) {
         return;
     };
     if hello.kind != "hello" {
-        let _ = send_json(&mut socket, error("bad_hello", "first message must be hello")).await;
+        let _ = send_json(
+            &mut socket,
+            error("bad_hello", "first message must be hello"),
+        )
+        .await;
         return;
     }
     if hello.pin.as_deref() != Some(state.pin.as_str()) {
@@ -164,9 +174,12 @@ async fn run_session(mut socket: WebSocket, state: Arc<AppState>) {
         }
     };
     tracing::info!("sending offer ({} bytes SDP)", offer.sdp.len());
-    if send_json(&mut socket, json!({ "v": 1, "type": "offer", "sdp": offer }))
-        .await
-        .is_err()
+    if send_json(
+        &mut socket,
+        json!({ "v": 1, "type": "offer", "sdp": offer }),
+    )
+    .await
+    .is_err()
     {
         peer.close().await;
         return;
@@ -180,7 +193,11 @@ async fn run_session(mut socket: WebSocket, state: Arc<AppState>) {
             Ok(Some(msg)) if msg.kind == "mode_request" => {
                 let _ = send_json(
                     &mut socket,
-                    mode_applied(msg.target.as_ref(), caps.as_ref(), "mode_request_pre_answer"),
+                    mode_applied(
+                        msg.target.as_ref(),
+                        caps.as_ref(),
+                        "mode_request_pre_answer",
+                    ),
                 )
                 .await;
             }
@@ -310,7 +327,11 @@ async fn run_session(mut socket: WebSocket, state: Arc<AppState>) {
                             // Starter cannot change display/encode size; always
                             // answer with the real fixed mode and clamped=true.
                             let _ = out_tx
-                                .send(mode_applied(msg.target.as_ref(), caps.as_ref(), "starter_fixed_mode"))
+                                .send(mode_applied(
+                                    msg.target.as_ref(),
+                                    caps.as_ref(),
+                                    "starter_fixed_mode",
+                                ))
                                 .await;
                         }
                         "stats" => {

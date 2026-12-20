@@ -51,13 +51,14 @@ pub fn pick_lan_ipv4() -> Option<Ipv4Addr> {
         }
         let lower = iface.name.to_ascii_lowercase();
         // Simple preference score: Wi-Fi/Ethernet names first.
-        let score = if lower.contains("wi-fi") || lower.contains("wlan") || lower.contains("wireless") {
-            0
-        } else if lower.contains("ethernet") || lower.contains("eth") {
-            1
-        } else {
-            2
-        };
+        let score =
+            if lower.contains("wi-fi") || lower.contains("wlan") || lower.contains("wireless") {
+                0
+            } else if lower.contains("ethernet") || lower.contains("eth") {
+                1
+            } else {
+                2
+            };
         candidates.push((score, v4.ip, iface.name));
     }
 
@@ -72,15 +73,30 @@ mod tests {
     #[test]
     fn rejects_loopback_and_virtual_adapters() {
         assert!(!is_plausible_lan_ipv4("Wi-Fi", Ipv4Addr::LOCALHOST));
-        assert!(!is_plausible_lan_ipv4("vEthernet (WSL (Hyper-V firewall))", Ipv4Addr::new(172, 31, 0, 1)));
-        assert!(!is_plausible_lan_ipv4("Tailscale", Ipv4Addr::new(100, 64, 1, 2)));
+        assert!(!is_plausible_lan_ipv4(
+            "vEthernet (WSL (Hyper-V firewall))",
+            Ipv4Addr::new(172, 31, 0, 1)
+        ));
+        assert!(!is_plausible_lan_ipv4(
+            "Tailscale",
+            Ipv4Addr::new(100, 64, 1, 2)
+        ));
         assert!(!is_plausible_lan_ipv4("lo", Ipv4Addr::new(192, 168, 1, 2)));
     }
 
     #[test]
     fn accepts_private_physical_addresses() {
-        assert!(is_plausible_lan_ipv4("Wi-Fi", Ipv4Addr::new(192, 168, 1, 16)));
-        assert!(is_plausible_lan_ipv4("Ethernet", Ipv4Addr::new(10, 0, 0, 5)));
-        assert!(!is_plausible_lan_ipv4("Ethernet", Ipv4Addr::new(8, 8, 8, 8)));
+        assert!(is_plausible_lan_ipv4(
+            "Wi-Fi",
+            Ipv4Addr::new(192, 168, 1, 16)
+        ));
+        assert!(is_plausible_lan_ipv4(
+            "Ethernet",
+            Ipv4Addr::new(10, 0, 0, 5)
+        ));
+        assert!(!is_plausible_lan_ipv4(
+            "Ethernet",
+            Ipv4Addr::new(8, 8, 8, 8)
+        ));
     }
 }

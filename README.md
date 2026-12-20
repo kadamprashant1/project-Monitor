@@ -48,8 +48,6 @@ A compilable, deliberately small **starter** for the LAN wireless extended-monit
 - Optional: Node.js only for `node --check client/client.js`.
 - No admin privileges, driver installation or AWS/cloud resources are needed for this starter.
 
-> Build-environment note: the machine used to prepare this starter had no MSVC linker and Windows Defender quarantined the GNU `libc` build-script executable. Verification was done with the `stable-x86_64-pc-windows-gnu` toolchain, MinGW `gcc/g++`, and a **temporary, non-repo** libc build-script shim. No local crate patches or vendor directory are included in the repo. On a normal MSVC setup, plain `cargo build` is the expected path.
-
 ## Build and run
 
 ```powershell

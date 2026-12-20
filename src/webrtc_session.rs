@@ -21,7 +21,8 @@ use rtc::peer_connection::configuration::media_engine::{MIME_TYPE_H264, MediaEng
 use rtc::peer_connection::sdp::RTCSessionDescription;
 use rtc::rtp_transceiver::PayloadType;
 use rtc::rtp_transceiver::rtp_sender::{
-    RTCRtpCodec, RTCRtpCodecParameters, RTCRtpCodingParameters, RTCRtpEncodingParameters, RtpCodecKind,
+    RTCRtpCodec, RTCRtpCodecParameters, RTCRtpCodingParameters, RTCRtpEncodingParameters,
+    RtpCodecKind,
 };
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
@@ -73,7 +74,10 @@ impl PeerSession {
         let runtime = default_runtime().context("webrtc default runtime")?;
         let (gather_tx, _gather_rx) = channel::<()>(1);
         let (state_tx, state_rx) = channel::<RTCPeerConnectionState>(16);
-        let handler = Arc::new(PeerHandler { gather_tx, state_tx });
+        let handler = Arc::new(PeerHandler {
+            gather_tx,
+            state_tx,
+        });
 
         let mut media_engine = MediaEngine::default();
         let video_codec = RTCRtpCodecParameters {
@@ -83,8 +87,9 @@ impl PeerSession {
                 channels: 0,
                 // Baseline level 3.1 for OpenH264 720p30. Production negotiates
                 // profile-level-id from capabilities; see Stage 2 protocol.
-                sdp_fmtp_line: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"
-                    .to_owned(),
+                sdp_fmtp_line:
+                    "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"
+                        .to_owned(),
                 rtcp_feedback: vec![],
             },
             payload_type: 102,
@@ -221,8 +226,12 @@ impl PeerSession {
             loop {
                 match self.state_rx.recv().await {
                     Some(RTCPeerConnectionState::Connected) => return Ok::<(), String>(()),
-                    Some(RTCPeerConnectionState::Failed) => return Err("peer connection failed".into()),
-                    Some(RTCPeerConnectionState::Closed) => return Err("peer connection closed".into()),
+                    Some(RTCPeerConnectionState::Failed) => {
+                        return Err("peer connection failed".into());
+                    }
+                    Some(RTCPeerConnectionState::Closed) => {
+                        return Err("peer connection closed".into());
+                    }
                     Some(_) => {}
                     None => return Err("peer event channel closed".into()),
                 }
@@ -237,7 +246,10 @@ impl PeerSession {
     }
 
     /// Spawn the H.264 sample writer reading encoded frames from the media thread.
-    pub async fn start_sender(&mut self, mut frames: tokio_mpsc::Receiver<EncodedFrame>) -> Result<()> {
+    pub async fn start_sender(
+        &mut self,
+        mut frames: tokio_mpsc::Receiver<EncodedFrame>,
+    ) -> Result<()> {
         let payload_type = self.negotiated_payload_type().await?;
         let ssrc = *self
             .track

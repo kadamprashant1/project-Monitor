@@ -35,11 +35,11 @@ fn run() -> anyhow::Result<()> {
     use std::sync::{Mutex, OnceLock};
     use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
     use windows::Win32::Graphics::Gdi::{
-        CDS_UPDATEREGISTRY, CDS_NORESET, ChangeDisplaySettingsExW, DEVMODEW,
+        CDS_NORESET, CDS_UPDATEREGISTRY, ChangeDisplaySettingsExW, DEVMODEW,
         DISP_CHANGE_SUCCESSFUL, ENUM_CURRENT_SETTINGS, EnumDisplayMonitors, EnumDisplaySettingsW,
         GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
     };
-    use windows::Win32::Graphics::Gdi::{DM_POSITION, DM_PELSWIDTH, DM_PELSHEIGHT};
+    use windows::Win32::Graphics::Gdi::{DM_PELSHEIGHT, DM_PELSWIDTH, DM_POSITION};
     use windows::core::PCWSTR;
 
     #[derive(Debug, Clone)]
@@ -74,8 +74,10 @@ fn run() -> anyhow::Result<()> {
                             device,
                             x: info.monitorInfo.rcMonitor.left,
                             y: info.monitorInfo.rcMonitor.top,
-                            width: info.monitorInfo.rcMonitor.right - info.monitorInfo.rcMonitor.left,
-                            height: info.monitorInfo.rcMonitor.bottom - info.monitorInfo.rcMonitor.top,
+                            width: info.monitorInfo.rcMonitor.right
+                                - info.monitorInfo.rcMonitor.left,
+                            height: info.monitorInfo.rcMonitor.bottom
+                                - info.monitorInfo.rcMonitor.top,
                             primary: (info.monitorInfo.dwFlags & 1) != 0,
                         });
                     }
@@ -103,7 +105,10 @@ fn run() -> anyhow::Result<()> {
 
     fn wide(s: &str) -> Vec<u16> {
         use std::os::windows::ffi::OsStrExt;
-        std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+        std::ffi::OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
     }
 
     fn current_devmode(device: &str) -> anyhow::Result<DEVMODEW> {
@@ -142,15 +147,11 @@ fn run() -> anyhow::Result<()> {
             if r1 != DISP_CHANGE_SUCCESSFUL {
                 return Err(anyhow!("ChangeDisplaySettingsExW(NORESET) returned {r1:?}"));
             }
-            let r2 = ChangeDisplaySettingsExW(
-                PCWSTR::null(),
-                None,
-                None,
-                CDS_UPDATEREGISTRY,
-                None,
-            );
+            let r2 = ChangeDisplaySettingsExW(PCWSTR::null(), None, None, CDS_UPDATEREGISTRY, None);
             if r2 != DISP_CHANGE_SUCCESSFUL {
-                return Err(anyhow!("final ChangeDisplaySettingsExW apply returned {r2:?}"));
+                return Err(anyhow!(
+                    "final ChangeDisplaySettingsExW apply returned {r2:?}"
+                ));
             }
         }
         // Let the shell settle, then read back from the OS instead of trusting
@@ -162,7 +163,8 @@ fn run() -> anyhow::Result<()> {
             Some(m) if m.x == x && m.y == y => Ok(()),
             Some(m) => Err(anyhow!(
                 "OS readback mismatch for {device}: wanted ({x},{y}), got ({},{})",
-                m.x, m.y
+                m.x,
+                m.y
             )),
             None => Err(anyhow!("display {device} disappeared after apply")),
         }
@@ -180,13 +182,19 @@ fn run() -> anyhow::Result<()> {
             m.width,
             m.height,
             if m.primary { "primary" } else { "secondary" },
-            if m.device.to_ascii_lowercase().contains("virtual") { "  [virtual?]" } else { "" }
+            if m.device.to_ascii_lowercase().contains("virtual") {
+                "  [virtual?]"
+            } else {
+                ""
+            }
         );
     }
     println!("  (Note: rotation and per-monitor DPI are not shown in this starter snippet.)");
 
     if args.is_empty() {
-        println!("\nNo changes made. Use --set <device substring> --x <px> --y <px> to move a display.");
+        println!(
+            "\nNo changes made. Use --set <device substring> --x <px> --y <px> to move a display."
+        );
         return Ok(());
     }
 
@@ -221,18 +229,23 @@ fn run() -> anyhow::Result<()> {
         i += 1;
     }
     let Some(needle) = target else {
-        return Err(anyhow!("--set needs a monitor-name substring, e.g. --set Virtual"));
+        return Err(anyhow!(
+            "--set needs a monitor-name substring, e.g. --set Virtual"
+        ));
     };
-    let Some(found) = monitors
-        .iter()
-        .find(|m| m.device.to_ascii_lowercase().contains(&needle.to_ascii_lowercase()))
-    else {
+    let Some(found) = monitors.iter().find(|m| {
+        m.device
+            .to_ascii_lowercase()
+            .contains(&needle.to_ascii_lowercase())
+    }) else {
         return Err(anyhow!("no display name contains {needle:?}"));
     };
 
     println!("\nMoving {} to ({x}, {y}) ...", found.device);
     set_position(&found.device, x, y)?;
-    println!("Readback OK. Original position was ({}, {}); restore manually or with --set {} --x {} --y {}.",
-        found.x, found.y, found.device, found.x, found.y);
+    println!(
+        "Readback OK. Original position was ({}, {}); restore manually or with --set {} --x {} --y {}.",
+        found.x, found.y, found.device, found.x, found.y
+    );
     Ok(())
 }

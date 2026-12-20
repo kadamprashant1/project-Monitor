@@ -12,11 +12,11 @@
 //! starter is small and debuggable. A dedicated OS thread keeps blocking
 //! capture/encode off the Tokio runtime, matching the target architecture.
 
+use openh264::OpenH264API;
 use openh264::encoder::{
     BitRate, Encoder, EncoderConfig, FrameRate, FrameType, IntraFramePeriod, Level, Profile,
     RateControlMode, UsageType, VuiConfig,
 };
-use openh264::OpenH264API;
 use openh264::formats::YUVBuffer;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -74,7 +74,11 @@ impl CaptureSource for TestPatternCapture {
                     1 => (240, 40, 40),
                     2 => (40, 240, 40),
                     3 => (40, 40, 240),
-                    _ => (((x * 255) / W) as u8, ((y * 255) / H) as u8, (t * 9 % 256) as u8),
+                    _ => (
+                        ((x * 255) / W) as u8,
+                        ((y * 255) / H) as u8,
+                        (t * 9 % 256) as u8,
+                    ),
                 };
                 // A bright square that moves left->right, top->bottom.
                 let sx = ((t * 12) % (W as u64)) as u32;
@@ -90,7 +94,11 @@ impl CaptureSource for TestPatternCapture {
                 bgra[i + 3] = 255;
             }
         }
-        Ok(Some(CapturedFrame { width: W, height: H, bgra }))
+        Ok(Some(CapturedFrame {
+            width: W,
+            height: H,
+            bgra,
+        }))
     }
 }
 
@@ -107,7 +115,10 @@ pub fn bgra_to_i420_scaled(
     dst_w: usize,
     dst_h: usize,
 ) -> anyhow::Result<Vec<u8>> {
-    anyhow::ensure!(dst_w % 2 == 0 && dst_h % 2 == 0, "I420 needs even dimensions");
+    anyhow::ensure!(
+        dst_w % 2 == 0 && dst_h % 2 == 0,
+        "I420 needs even dimensions"
+    );
     anyhow::ensure!(src_w > 0 && src_h > 0, "invalid source size");
     anyhow::ensure!(bgra.len() >= src_w * src_h * 4, "BGRA buffer too small");
 
@@ -166,7 +177,11 @@ impl SoftwareEncoder {
         let api = OpenH264API::from_source();
         let encoder = Encoder::with_api_config(api, config)
             .map_err(|e| anyhow::anyhow!("OpenH264 init failed: {e}"))?;
-        Ok(Self { encoder, width: width as usize, height: height as usize })
+        Ok(Self {
+            encoder,
+            width: width as usize,
+            height: height as usize,
+        })
     }
 
     fn request_keyframe(&mut self) {
@@ -259,7 +274,11 @@ impl MediaPipeline {
             })
             .map_err(|e| anyhow::anyhow!("spawn media thread: {e}"))?;
 
-        Ok(Self { stop_tx: Some(stop_tx), join: Some(join), stats })
+        Ok(Self {
+            stop_tx: Some(stop_tx),
+            join: Some(join),
+            stats,
+        })
     }
 
     /// Signal the media thread to stop and wait briefly for it to exit.
@@ -364,7 +383,9 @@ fn media_thread_main(
             stats.keyframes.fetch_add(1, Ordering::Relaxed);
         }
         stats.bytes.fetch_add(bytes.len() as u64, Ordering::Relaxed);
-        stats.encode_ms_x100.store((encode_ms * 100.0) as u64, Ordering::Relaxed);
+        stats
+            .encode_ms_x100
+            .store((encode_ms * 100.0) as u64, Ordering::Relaxed);
         stats.last_encode_unix_ms.store(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -373,7 +394,13 @@ fn media_thread_main(
             Ordering::Relaxed,
         );
 
-        if frame_tx.blocking_send(EncodedFrame { data: bytes, keyframe }).is_err() {
+        if frame_tx
+            .blocking_send(EncodedFrame {
+                data: bytes,
+                keyframe,
+            })
+            .is_err()
+        {
             tracing::info!("WebRTC sample receiver closed; stopping media thread");
             break;
         }

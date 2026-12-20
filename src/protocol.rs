@@ -117,7 +117,10 @@ pub fn error(code: &str, message: &str) -> Value {
 /// `mode_applied` always reports the real fixed starter mode so the client can
 /// see that its requested aspect was clamped.
 pub fn mode_applied(requested: Option<&Size>, caps: Option<&Caps>, reason: &str) -> Value {
-    let requested = requested.cloned().or_else(|| caps.map(|c| c.target)).unwrap_or_default();
+    let requested = requested
+        .cloned()
+        .or_else(|| caps.map(|c| c.target))
+        .unwrap_or_default();
     json!({
         "v": 1,
         "type": "mode_applied",

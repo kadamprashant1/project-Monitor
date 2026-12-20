@@ -45,11 +45,6 @@ windows = { version = "0.58", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
-[patch.crates-io]
-# TEMPORARY local verification workaround on this machine only: Windows Defender
-# quarantines the GNU-toolchain libc build script. Remove before delivery.
-libc = { path = "vendor/libc" }
-
 [profile.dev]
 opt-level = 1
 debug = 1

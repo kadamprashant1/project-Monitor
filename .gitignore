@@ -2,5 +2,3 @@
 **/*.rs.bk
 *.pdb
 .DS_Store
-# Local verification-only artifacts (not part of the starter):
-/vendor/

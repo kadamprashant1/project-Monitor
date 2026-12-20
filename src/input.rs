@@ -14,10 +14,10 @@ use anyhow::Result;
 use serde_json::Value;
 use std::collections::HashSet;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
-    MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN,
-    MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
-    MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS, SendInput,
+    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
+    MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput,
     VIRTUAL_KEY,
 };
 
@@ -130,7 +130,10 @@ pub fn absolute_mouse_coords(u: f32, v: f32) -> (i32, i32) {
 
 fn send(input: INPUT) -> Result<()> {
     let sent = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
-    anyhow::ensure!(sent == 1, "SendInput injected {sent} events (UIPI or invalid desktop?)");
+    anyhow::ensure!(
+        sent == 1,
+        "SendInput injected {sent} events (UIPI or invalid desktop?)"
+    );
     Ok(())
 }
 
@@ -194,7 +197,11 @@ fn key_input(vk: u16, up: bool) -> INPUT {
             ki: KEYBDINPUT {
                 wVk: VIRTUAL_KEY(vk),
                 wScan: 0,
-                dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                dwFlags: if up {
+                    KEYEVENTF_KEYUP
+                } else {
+                    KEYBD_EVENT_FLAGS(0)
+                },
                 time: 0,
                 dwExtraInfo: 0,
             },
@@ -214,24 +221,71 @@ fn key_event(code: &str, down: bool) -> Result<()> {
 /// input; this map is intentionally small and explicit for the starter.
 pub fn vk_for_code(code: &str) -> Option<u16> {
     let vk = match code {
-        "KeyA" => 0x41, "KeyB" => 0x42, "KeyC" => 0x43, "KeyD" => 0x44, "KeyE" => 0x45,
-        "KeyF" => 0x46, "KeyG" => 0x47, "KeyH" => 0x48, "KeyI" => 0x49, "KeyJ" => 0x4A,
-        "KeyK" => 0x4B, "KeyL" => 0x4C, "KeyM" => 0x4D, "KeyN" => 0x4E, "KeyO" => 0x4F,
-        "KeyP" => 0x50, "KeyQ" => 0x51, "KeyR" => 0x52, "KeyS" => 0x53, "KeyT" => 0x54,
-        "KeyU" => 0x55, "KeyV" => 0x56, "KeyW" => 0x57, "KeyX" => 0x58, "KeyY" => 0x59,
+        "KeyA" => 0x41,
+        "KeyB" => 0x42,
+        "KeyC" => 0x43,
+        "KeyD" => 0x44,
+        "KeyE" => 0x45,
+        "KeyF" => 0x46,
+        "KeyG" => 0x47,
+        "KeyH" => 0x48,
+        "KeyI" => 0x49,
+        "KeyJ" => 0x4A,
+        "KeyK" => 0x4B,
+        "KeyL" => 0x4C,
+        "KeyM" => 0x4D,
+        "KeyN" => 0x4E,
+        "KeyO" => 0x4F,
+        "KeyP" => 0x50,
+        "KeyQ" => 0x51,
+        "KeyR" => 0x52,
+        "KeyS" => 0x53,
+        "KeyT" => 0x54,
+        "KeyU" => 0x55,
+        "KeyV" => 0x56,
+        "KeyW" => 0x57,
+        "KeyX" => 0x58,
+        "KeyY" => 0x59,
         "KeyZ" => 0x5A,
-        "Digit0" => 0x30, "Digit1" => 0x31, "Digit2" => 0x32, "Digit3" => 0x33,
-        "Digit4" => 0x34, "Digit5" => 0x35, "Digit6" => 0x36, "Digit7" => 0x37,
-        "Digit8" => 0x38, "Digit9" => 0x39,
-        "Enter" => 0x0D, "Escape" => 0x1B, "Backspace" => 0x08, "Tab" => 0x09,
-        "Space" => 0x20, "Minus" => 0xBD, "Equal" => 0xBB, "BracketLeft" => 0xDB,
-        "BracketRight" => 0xDD, "Backslash" => 0xDC, "Semicolon" => 0xBA,
-        "Quote" => 0xDE, "Backquote" => 0xC0, "Comma" => 0xBC, "Period" => 0xBE,
+        "Digit0" => 0x30,
+        "Digit1" => 0x31,
+        "Digit2" => 0x32,
+        "Digit3" => 0x33,
+        "Digit4" => 0x34,
+        "Digit5" => 0x35,
+        "Digit6" => 0x36,
+        "Digit7" => 0x37,
+        "Digit8" => 0x38,
+        "Digit9" => 0x39,
+        "Enter" => 0x0D,
+        "Escape" => 0x1B,
+        "Backspace" => 0x08,
+        "Tab" => 0x09,
+        "Space" => 0x20,
+        "Minus" => 0xBD,
+        "Equal" => 0xBB,
+        "BracketLeft" => 0xDB,
+        "BracketRight" => 0xDD,
+        "Backslash" => 0xDC,
+        "Semicolon" => 0xBA,
+        "Quote" => 0xDE,
+        "Backquote" => 0xC0,
+        "Comma" => 0xBC,
+        "Period" => 0xBE,
         "Slash" => 0xBF,
-        "ArrowLeft" => 0x25, "ArrowUp" => 0x26, "ArrowRight" => 0x27, "ArrowDown" => 0x28,
-        "Delete" => 0x2E, "Home" => 0x24, "End" => 0x23, "PageUp" => 0x21, "PageDown" => 0x22,
-        "ShiftLeft" | "ShiftRight" => 0x10, "ControlLeft" | "ControlRight" => 0x11,
-        "AltLeft" | "AltRight" => 0x12, "MetaLeft" | "MetaRight" => 0x5B,
+        "ArrowLeft" => 0x25,
+        "ArrowUp" => 0x26,
+        "ArrowRight" => 0x27,
+        "ArrowDown" => 0x28,
+        "Delete" => 0x2E,
+        "Home" => 0x24,
+        "End" => 0x23,
+        "PageUp" => 0x21,
+        "PageDown" => 0x22,
+        "ShiftLeft" | "ShiftRight" => 0x10,
+        "ControlLeft" | "ControlRight" => 0x11,
+        "AltLeft" | "AltRight" => 0x12,
+        "MetaLeft" | "MetaRight" => 0x5B,
         "CapsLock" => 0x14,
         _ => return None,
     };

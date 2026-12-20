@@ -15,16 +15,13 @@ use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ, D3D11_SDK_VERSION,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
-    ID3D11Texture2D,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device,
+    ID3D11DeviceContext, ID3D11Texture2D,
 };
-use windows::Win32::Graphics::Dxgi::Common::{
-    DXGI_FORMAT_B8G8R8A8_UNORM,
-    DXGI_SAMPLE_DESC,
-};
+use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
-    IDXGIFactory1, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource, IDXGIOutput,
+    IDXGIFactory1, IDXGIOutput, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::Interface;
@@ -110,7 +107,10 @@ impl PrimaryMonitorCapture {
                         MipLevels: 1,
                         ArraySize: 1,
                         Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                        SampleDesc: DXGI_SAMPLE_DESC {
+                            Count: 1,
+                            Quality: 0,
+                        },
                         Usage: D3D11_USAGE_STAGING,
                         BindFlags: 0,
                         CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
@@ -125,7 +125,14 @@ impl PrimaryMonitorCapture {
                     tracing::info!(
                         "DXGI Desktop Duplication: adapter {adapter_index}, output {output_index}, {width}x{height}"
                     );
-                    return Ok(Self { _device: device, context, duplication, staging, width, height });
+                    return Ok(Self {
+                        _device: device,
+                        context,
+                        duplication,
+                        staging,
+                        width,
+                        height,
+                    });
                 }
                 let _ = &device;
             }
@@ -150,7 +157,10 @@ impl CaptureSource for PrimaryMonitorCapture {
             let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
             let mut resource: Option<IDXGIResource> = None;
 
-            match self.duplication.AcquireNextFrame(timeout_ms, &mut info, &mut resource) {
+            match self
+                .duplication
+                .AcquireNextFrame(timeout_ms, &mut info, &mut resource)
+            {
                 Ok(()) => {}
                 Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(None),
                 Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => {
@@ -171,13 +181,15 @@ impl CaptureSource for PrimaryMonitorCapture {
             }
 
             let result = (|| -> Result<Option<CapturedFrame>> {
-                let resource = resource.ok_or_else(|| anyhow!("AcquireNextFrame returned no resource"))?;
+                let resource =
+                    resource.ok_or_else(|| anyhow!("AcquireNextFrame returned no resource"))?;
                 let texture: ID3D11Texture2D = resource.cast().context("cast ID3D11Texture2D")?;
 
                 // Copy to a staging texture so the duplication surface can be
                 // released promptly; then map and copy rows to a tight BGRA Vec.
                 self.context.CopyResource(&self.staging, &texture);
-                let mut mapped = windows::Win32::Graphics::Direct3D11::D3D11_MAPPED_SUBRESOURCE::default();
+                let mut mapped =
+                    windows::Win32::Graphics::Direct3D11::D3D11_MAPPED_SUBRESOURCE::default();
                 self.context
                     .Map(&self.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
                     .context("Map staging texture")?;
@@ -199,7 +211,11 @@ impl CaptureSource for PrimaryMonitorCapture {
                 }
                 self.context.Unmap(&self.staging, 0);
 
-                Ok(Some(CapturedFrame { width: self.width, height: self.height, bgra }))
+                Ok(Some(CapturedFrame {
+                    width: self.width,
+                    height: self.height,
+                    bgra,
+                }))
             })();
 
             let _ = self.duplication.ReleaseFrame();
