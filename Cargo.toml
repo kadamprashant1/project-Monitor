@@ -52,7 +52,3 @@ debug = 1
 
 [profile.dev.package."*"]
 opt-level = 2
-
-[patch.crates-io]
-# TEMP local build workaround, removed before commit.
-libc = { path = "C:/Users/kadam/AppData/Local/Temp/pm-build/vendor/libc" }
