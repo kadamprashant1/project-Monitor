@@ -1,15 +1,50 @@
 # Project Monitor
 
-A lightweight Windows LAN wireless extended-monitor host written in Rust, with embedded glassmorphism web UIs for both the **Host Console** and the **Viewer**.
+A lightweight Windows LAN wireless extended-monitor host written in Rust, with a **glassmorphism desktop app** for the Host Console and an embedded glassmorphism browser **Viewer** for the device you use as the second screen.
 
 > **Development starter — not for production or untrusted networks.**
-> Project Monitor serves HTTPS/WSS with a per-run self-signed certificate, accepts a 4-digit PIN with **no rate limiting**, and streams your **primary monitor** using a CPU software H.264 encoder. Remote input forwarding is **locked by default** until you approve it in the Host Console. There is no virtual display driver, native desktop shell, installer, or one-time QR pairing yet.
+> Project Monitor serves HTTPS/WSS with a per-run self-signed certificate, accepts a 4-digit PIN with **no rate limiting**, and streams your **primary monitor** using a CPU software H.264 encoder. Remote input forwarding is **locked by default** until you approve it in the Host Console. The desktop host is an Electron window around the local console (not a native Win32/Tauri UI); there is no virtual display driver, installer, code signing, or one-time QR pairing yet.
 
 ---
 
 ## Quick Start
 
-Both web UIs are embedded directly inside the Rust binary — there is **no separate frontend dev server or `npm` build step**.
+### Desktop app (recommended on Windows)
+
+A packaged desktop build lives at:
+
+```text
+desktop\release\Project Monitor-win32-x64\Project Monitor.exe
+```
+
+Launch it from PowerShell:
+
+```powershell
+& ".\desktop\release\Project Monitor-win32-x64\Project Monitor.exe"
+```
+
+The frameless glass window launches the bundled Rust host with a random PIN, accepts the local self-signed certificate only for that host origin, and opens the Host Console inside the app. Closing the window stops the host. The Viewer is still a browser page for the phone/tablet/second device.
+
+Run the desktop shell from source (needs Node.js and a built `dist\` folder):
+
+```powershell
+cd desktop
+npm install
+npm start
+```
+
+Repackage the desktop app after rebuilding the Rust host:
+
+```powershell
+cd desktop
+npm run package
+```
+
+`desktop\release\` and `desktop\node_modules\` are local build outputs and are git-ignored.
+
+### Browser host UIs (no desktop shell)
+
+Both web UIs are embedded directly inside the Rust binary — there is **no separate frontend dev server or `npm` build step** for the Rust host.
 
 ### Option A — Run the packaged binary (fastest)
 
@@ -65,6 +100,7 @@ Project Monitor — Stage 4 starter (NOT PRODUCTION)
 
 | Surface | URL | Description |
 |---|---|---|
+| **Desktop Host Console** | `desktop\release\Project Monitor-win32-x64\Project Monitor.exe` | Frameless Electron window that starts the Rust host and embeds the Host Console with injected glass window controls (minimize / maximize / close), custom title-bar dragging, and app icon. Also runs in dev with `npm start` in `desktop\`. |
 | **Viewer** | `https://<lan-ip>:7443/` | Glassmorphism connect screen, full-bleed `<video>` stage, fullscreen toggle, floating HUD (FPS, decode ms, RTT, mode, input status), mouse/touch/wheel/keyboard forwarding (only when approved). |
 | **Host Console** | `https://<lan-ip>:7443/ui#key=<host_key>` | Glassmorphism dashboard with live connection state, viewer link, PIN, locally generated QR SVG, live encoded-FPS sparkline, session stats, **Input approval** toggle, and **Disconnect** button. |
 
@@ -134,7 +170,7 @@ cargo run --release --bin layout-demo -- --set "Virtual" --x -1080 --y 0
 | GPU conversion & hardware encoder | CPU readback + OpenH264 software encoding only. |
 | Dirty rects, cursor overlay, PLI/FIR | Whole frames only; pointer-only frames skipped; no RTCP feedback handling. |
 | Adaptive bitrate / frame rate | Fixed bitrate and 30 fps. |
-| Native desktop shell / tray / arrangement UI | Browser-based Host Console and Viewer only. |
+| Native Rust/Tauri first-party UI, system tray, arrangement canvas | Host Console is HTML/CSS embedded in an Electron desktop shell (`desktop/`) and can still be opened at `/ui`; no system tray or arrangement canvas. |
 | Hardened pairing & session security | No PIN rate limiting/lockout, one-time QR token, cert pinning, session token, single-client admission, or Origin/CSRF check on `/ws`. |
 | Reconnect / sleep-wake / DXGI rebuild | Manual reload/reconnect after `Win+L`, UAC, or disconnect. |
 | Native touch/pen, Unicode/IME, layouts | Touch events map to mouse buttons; US-layout `KeyboardEvent.code` only; UIPI applies. |

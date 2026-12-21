@@ -36,6 +36,9 @@ jobs:
         run: |
           node --check client/client.js
           node --check scripts/signaling-smoke.mjs
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/scripts/package.mjs
 
       - name: Check formatting
         run: cargo fmt --all -- --check

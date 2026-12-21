@@ -1,0 +1,18 @@
+{
+  "name": "project-monitor-desktop",
+  "productName": "Project Monitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Project Monitor desktop host console — glassmorphism window that launches the local Rust host.",
+  "author": "Prashant Kadam",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}
